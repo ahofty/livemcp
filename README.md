@@ -9,7 +9,7 @@ It gives an MCP client two useful layers:
 
 The point is control and inspection. LiveMCP is built for tasks like selecting tracks, focusing views, firing clips, changing device parameters, checking transport state, handling startup dialogs, and keeping the remote script in sync with the package. It is not trying to be an AI songwriter.
 
-[![Tools](https://img.shields.io/badge/Tools-222-blueviolet)](https://github.com/alaarab/livemcp) [![Python](https://img.shields.io/badge/Python-3.10+-3776AB)](https://python.org) [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![Tools](https://img.shields.io/badge/Tools-223-blueviolet)](https://github.com/alaarab/livemcp) [![Python](https://img.shields.io/badge/Python-3.10+-3776AB)](https://python.org) [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
 ## What It Is
 
@@ -25,7 +25,7 @@ The point is control and inspection. LiveMCP is built for tasks like selecting t
 
 ## At A Glance
 
-- `222` tools across session, clips, tracks, devices, mixer, arrangement, grooves, docs, and Max patcher control
+- `223` tools across session, clips, tracks, devices, mixer, arrangement, grooves, docs, and Max patcher control
 - controller-oriented MCP resources like `live://status`, `live://view/current`, `live://track/{track_index}`, and `max://selected-device`
 - local docs sync and offline search across official Ableton and Cycling '74 documentation
 - packaged install-status and Ableton restart helpers
@@ -197,7 +197,7 @@ Config file locations:
 
 ## Capability Map
 
-You do not need to memorize 222 commands to use LiveMCP well. The useful mental model is:
+You do not need to memorize 223 commands to use LiveMCP well. The useful mental model is:
 
 - session tools for transport, selection, views, dialogs, and global state
 - track and mixer tools for routing, arm/solo/mute, levels, and return paths
@@ -218,9 +218,10 @@ The tables below are the full reference.
 | Mixer | 14 |
 | Arrangement | 9 |
 | Grooves | 5 |
+| Recording | 1 |
 | Docs | 4 |
 | Max | 13 |
-| **Total** | **222** |
+| **Total** | **223** |
 
 ## MCP Resources
 
@@ -439,6 +440,15 @@ These are meant for controller-style reads where a client wants stable Ableton s
 </details>
 
 <details>
+<summary>Recording Tools (1)</summary>
+
+| Tool | Description |
+|------|-------------|
+| `record_track_to_slot` | Record a track's output (Post Mixer) into an empty audio clip slot and return the file path |
+
+</details>
+
+<details>
 <summary>Max Tools (13)</summary>
 
 | Tool | Description |
@@ -474,7 +484,7 @@ rather than falling back to GUI scripting.
 │                Package-Side MCP Server                   │
 │            src/livemcp/ (MCPServer)                      │
 │                                                          │
-│   222 tools + live://, max://, and docs:// resources     │
+│   223 tools + live://, max://, and docs:// resources     │
 │   structured controller state + action calls             │
 └────────────────────────┬────────────────────────────────┘
                          │ TCP Socket (localhost:9877)
@@ -553,7 +563,7 @@ LIVEMCP_RUN_LIVE_TESTS=1 uv run pytest tests/live -v
 uv run ruff check src tests
 uv run ty check src/livemcp/
 
-# Tool registration sanity check (expected: 222)
+# Tool registration sanity check (expected: 223)
 uv run python -c "from livemcp.server import mcp; print(len(mcp._tool_manager._tools), 'tools')"
 ```
 
@@ -580,7 +590,7 @@ livemcp/
 │   ├── server.py             # MCPServer app, registers all tool modules
 │   ├── connection.py         # TCP client to remote script
 │   ├── resources.py          # live:// MCP resources for controller state
-│   └── tools/                # 9 tool modules
+│   └── tools/                # 10 tool modules
 │       ├── session.py        # 76 session tools
 │       ├── clips.py          # 41 clip tools
 │       ├── tracks.py         # 32 track tools
@@ -588,6 +598,7 @@ livemcp/
 │       ├── mixer.py          # 14 mixer tools
 │       ├── arrangement.py    # 9 arrangement tools
 │       ├── grooves.py        # 5 groove tools
+│       ├── recording.py      # 1 recording tool
 │       ├── docs.py           # 4 docs tools
 │       └── max.py            # 13 Max patcher tools
 ├── remote_script/LiveMCP/    # Ableton MIDI Remote Script

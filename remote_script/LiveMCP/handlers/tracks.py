@@ -862,6 +862,88 @@ def create_take_lane_audio_clip(control_surface, params):
     return clip_info
 
 
+def _find_track_input(record_track, source_track):
+    """Return the input routing type that stands for source_track."""
+    # Match the object, not the name: several tracks can share one.
+    types = list(record_track.available_input_routing_types)
+    for routing_type in types:
+        attached = getattr(routing_type, "attached_object", None)
+        if attached is not None and attached == source_track:
+            return routing_type
+    raise ValueError("Track '{0}' is not an available input for '{1}'. Available: {2}".format(
+        source_track.name, record_track.name, ", ".join(t.display_name for t in types)))
+
+
+def prepare_slot_recording(control_surface, params):
+    """Route, arm, and select what record_track_to_slot needs.
+
+    Everything is checked before anything changes. The caller restores the arm
+    states from ``disarmed_tracks`` and ``record_track_was_armed``.
+    """
+    song = control_surface.song()
+    indices = {}
+    for key in ("source_track_index", "record_track_index", "clip_index"):
+        if params.get(key) is None:
+            raise ValueError("Missing required parameter: {0}".format(key))
+        indices[key] = int(params[key])
+    for key in ("source_track_index", "record_track_index"):
+        if indices[key] < 0 or indices[key] >= len(song.tracks):
+            raise ValueError("{0} {1} out of range (0-{2})".format(
+                key, indices[key], len(song.tracks) - 1))
+    clip_index = indices["clip_index"]
+    if clip_index < 0 or clip_index >= len(song.scenes):
+        raise ValueError("Clip index {0} out of range (0-{1})".format(
+            clip_index, len(song.scenes) - 1))
+    if indices["source_track_index"] == indices["record_track_index"]:
+        raise ValueError("The source and record tracks must be different")
+
+    source = song.tracks[indices["source_track_index"]]
+    record = song.tracks[indices["record_track_index"]]
+    if song.is_playing:
+        raise ValueError("Stop the transport before recording")
+    if not source.has_audio_output:
+        raise ValueError("Source track '{0}' has no audio output".format(source.name))
+    if not source.clip_slots[clip_index].has_clip:
+        raise ValueError("Source track '{0}' has no clip in slot {1}".format(
+            source.name, clip_index))
+    if not record.has_audio_input or not record.can_be_armed:
+        raise ValueError("Record track '{0}' is not an audio track".format(record.name))
+    if record.clip_slots[clip_index].has_clip:
+        raise ValueError("Record track '{0}' already has a clip in slot {1}".format(
+            record.name, clip_index))
+    routing_type = _find_track_input(record, source)
+
+    # The channels on offer depend on the type, so the type has to change first.
+    previous_type = record.input_routing_type
+    record.input_routing_type = routing_type
+    for channel in record.available_input_routing_channels:
+        if channel.display_name == "Post Mixer":
+            record.input_routing_channel = channel
+            break
+    else:
+        record.input_routing_type = previous_type
+        raise ValueError("Input '{0}' has no Post Mixer channel".format(routing_type.display_name))
+    record.current_monitoring_state = 2  # Off
+
+    # Any other armed track would record too: an armed MIDI track leaves empty
+    # clips behind and was seen to make the recorded audio silent.
+    disarmed = []
+    for index, track in enumerate(song.tracks):
+        if track != record and track.can_be_armed and track.arm:
+            track.arm = False
+            disarmed.append(index)
+    was_armed = bool(record.arm)
+    record.arm = True
+    song.view.selected_scene = song.scenes[clip_index]
+
+    return {
+        "disarmed_tracks": disarmed,
+        "record_track_was_armed": was_armed,
+        "input_routing_type": record.input_routing_type.display_name,
+        "input_routing_channel": record.input_routing_channel.display_name,
+    }
+
+
 READ_HANDLERS = {
     "get_track_info": get_track_info,
     "get_return_tracks": get_return_tracks,
@@ -875,6 +957,7 @@ READ_HANDLERS = {
 }
 
 WRITE_HANDLERS = {
+    "prepare_slot_recording": prepare_slot_recording,
     "get_track_output_meter": get_track_output_meter,
     "create_midi_track": create_midi_track,
     "create_audio_track": create_audio_track,
