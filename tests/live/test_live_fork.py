@@ -1,0 +1,81 @@
+"""Opt-in tests that write to Live, locked to one dedicated test set.
+
+See README.md in this directory. Nothing here runs unless the open set is the
+one named by LIVEMCP_TEST_SET.
+"""
+
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+
+from livemcp import connection as connection_module
+from livemcp.tools import clips as clip_tools
+
+
+pytestmark = pytest.mark.live_bridge
+
+
+@pytest.fixture(scope="module")
+def live():
+    """Return a command sender, after proving that the test set is the open one."""
+    if os.environ.get("LIVEMCP_RUN_LIVE_TESTS") != "1":
+        pytest.skip("set LIVEMCP_RUN_LIVE_TESTS=1 to exercise a running Ableton bridge")
+    expected = os.environ.get("LIVEMCP_TEST_SET")
+    if not expected:
+        pytest.fail("set LIVEMCP_TEST_SET to the .als these tests may modify")
+
+    connection = connection_module.get_connection()
+    opened = connection.send_command("get_session_metadata", {}).get("file_path")
+    if not opened or os.path.realpath(opened) != os.path.realpath(expected):
+        pytest.fail("refusing to run: the open set is {0!r}, not LIVEMCP_TEST_SET".format(opened))
+    if connection.send_command("get_session_info", {})["is_playing"]:
+        pytest.fail("refusing to run: stop the transport first")
+
+    def send(command, **params):
+        return connection.send_command(command, params)
+
+    yield send
+    connection.disconnect()
+
+
+@pytest.fixture
+def midi_track(live):
+    """Append a MIDI track and delete it afterwards."""
+    live("create_midi_track", index=-1)
+    index = live("get_session_info")["track_count"] - 1
+    live("set_track_name", track_index=index, name="livemcp-test")
+    yield index
+    assert live("get_track_info", track_index=index)["name"] == "livemcp-test"
+    live("delete_track", track_index=index)
+
+
+def test_envelope_step_holds_the_requested_value(live, midi_track):
+    """The 1.2.8 bug: value was sent as the step length."""
+    live("load_browser_item", track_index=midi_track, item_uri="instruments/Operator")
+    live("create_clip", track_index=midi_track, clip_index=0, length=4.0)
+    parameters = live("get_device_parameters", track_index=midi_track, device_index=0)["parameters"]
+    parameter = next(p for p in parameters if p["name"] == "Filter Freq")
+    target = dict(track_index=midi_track, clip_index=0, device_index=0, param_index=parameter["index"])
+
+    live("insert_clip_envelope_step", time=1.0, value=0.25, length=1.0, **target)
+
+    samples = live("get_clip_envelope", num_steps=16, **target)["samples"]
+    inside = [s["value"] for s in samples if 1.0 < s["time"] < 2.0]
+    assert inside and all(value == pytest.approx(0.25, abs=0.01) for value in inside)
+
+
+def test_find_clips_locates_a_clip_by_name(live, midi_track):
+    live("create_clip", track_index=midi_track, clip_index=1, length=8.0)
+    live("set_clip_name", track_index=midi_track, clip_index=1, name="999 - livemcp find")
+
+    found = json.loads(clip_tools.find_clips(r"^999 - LIVEMCP"))
+
+    assert found["match_count"] == 1
+    clip = found["clips"][0]
+    assert (clip["track_index"], clip["clip_index"], clip["scene_number"]) == (midi_track, 1, 2)
+    assert (clip["type"], clip["length"]) == ("midi", 8.0)

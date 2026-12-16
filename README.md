@@ -9,7 +9,7 @@ It gives an MCP client two useful layers:
 
 The point is control and inspection. LiveMCP is built for tasks like selecting tracks, focusing views, firing clips, changing device parameters, checking transport state, handling startup dialogs, and keeping the remote script in sync with the package. It is not trying to be an AI songwriter.
 
-[![Tools](https://img.shields.io/badge/Tools-221-blueviolet)](https://github.com/alaarab/livemcp) [![Python](https://img.shields.io/badge/Python-3.10+-3776AB)](https://python.org) [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![Tools](https://img.shields.io/badge/Tools-222-blueviolet)](https://github.com/alaarab/livemcp) [![Python](https://img.shields.io/badge/Python-3.10+-3776AB)](https://python.org) [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
 ## What It Is
 
@@ -25,7 +25,7 @@ The point is control and inspection. LiveMCP is built for tasks like selecting t
 
 ## At A Glance
 
-- `221` tools across session, clips, tracks, devices, mixer, arrangement, grooves, docs, and Max patcher control
+- `222` tools across session, clips, tracks, devices, mixer, arrangement, grooves, docs, and Max patcher control
 - controller-oriented MCP resources like `live://status`, `live://view/current`, `live://track/{track_index}`, and `max://selected-device`
 - local docs sync and offline search across official Ableton and Cycling '74 documentation
 - packaged install-status and Ableton restart helpers
@@ -197,7 +197,7 @@ Config file locations:
 
 ## Capability Map
 
-You do not need to memorize 221 commands to use LiveMCP well. The useful mental model is:
+You do not need to memorize 222 commands to use LiveMCP well. The useful mental model is:
 
 - session tools for transport, selection, views, dialogs, and global state
 - track and mixer tools for routing, arm/solo/mute, levels, and return paths
@@ -212,7 +212,7 @@ The tables below are the full reference.
 | Category | Count |
 |----------|------:|
 | Session | 76 |
-| Clips | 40 |
+| Clips | 41 |
 | Tracks | 32 |
 | Devices | 28 |
 | Mixer | 14 |
@@ -220,7 +220,7 @@ The tables below are the full reference.
 | Grooves | 5 |
 | Docs | 4 |
 | Max | 13 |
-| **Total** | **221** |
+| **Total** | **222** |
 
 ## MCP Resources
 
@@ -314,11 +314,12 @@ These are meant for controller-style reads where a client wants stable Ableton s
 </details>
 
 <details>
-<summary>Clip Tools (40)</summary>
+<summary>Clip Tools (41)</summary>
 
 | Tool | Description |
 |------|-------------|
 | `create_clip` / `create_session_audio_clip` / `delete_clip` / `duplicate_clip` | Clip CRUD |
+| `find_clips` | Find clips by name (regex) across all tracks and scenes |
 | `fire_clip` / `stop_clip` | Launch and stop clips |
 | `get_clip_properties` | Full clip info (type, length, loop, markers) |
 | `set_clip_properties` | Batch set name, color, mute, gain, pitch, loop points |
@@ -472,7 +473,7 @@ rather than falling back to GUI scripting.
 │                Package-Side MCP Server                   │
 │            src/livemcp/ (MCPServer)                      │
 │                                                          │
-│   221 tools + live://, max://, and docs:// resources     │
+│   222 tools + live://, max://, and docs:// resources     │
 │   structured controller state + action calls             │
 └────────────────────────┬────────────────────────────────┘
                          │ TCP Socket (localhost:9877)
@@ -551,7 +552,7 @@ LIVEMCP_RUN_LIVE_TESTS=1 uv run pytest tests/live -v
 uv run ruff check src tests
 uv run ty check src/livemcp/
 
-# Tool registration sanity check (expected: 221)
+# Tool registration sanity check (expected: 222)
 uv run python -c "from livemcp.server import mcp; print(len(mcp._tool_manager._tools), 'tools')"
 ```
 
@@ -580,7 +581,7 @@ livemcp/
 │   ├── resources.py          # live:// MCP resources for controller state
 │   └── tools/                # 9 tool modules
 │       ├── session.py        # 76 session tools
-│       ├── clips.py          # 40 clip tools
+│       ├── clips.py          # 41 clip tools
 │       ├── tracks.py         # 32 track tools
 │       ├── devices.py        # 27 device tools
 │       ├── mixer.py          # 14 mixer tools

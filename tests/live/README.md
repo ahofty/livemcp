@@ -36,3 +36,16 @@ the original selection in a `finally` block.
 
 These tests target the Ableton remote-script bridge on `127.0.0.1:9877`. They
 do not require the optional Max Bridge Hub on port 9881.
+
+## Tests that need a dedicated set
+
+`test_live_fork.py` creates tracks, clips, and devices, and records audio. It
+only runs when the set open in Live is the one named by `LIVEMCP_TEST_SET`, and
+fails before sending any write command otherwise:
+
+```bash
+LIVEMCP_RUN_LIVE_TESTS=1 LIVEMCP_TEST_SET="/path/to/test.als" \
+  uv run pytest tests/live/test_live_fork.py -v
+```
+
+Each test removes the tracks it created. Do not save the set afterwards.

@@ -1037,6 +1037,11 @@ def get_session_metadata(control_surface, params):
         "song_length": song.song_length,
     }
     try:
+        # Empty for a set that was never saved.
+        result["file_path"] = song.file_path
+    except Exception:
+        pass
+    try:
         result["is_modified"] = song.is_modified
     except Exception:
         pass
