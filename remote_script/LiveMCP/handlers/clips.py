@@ -29,8 +29,26 @@ def _get_track_and_clip(song, params):
     return track, slot, clip
 
 
+def _get_note_range(clip, params):
+    """Return (from_time, time_span, extra result fields) for reading notes.
+
+    The default range is 0 to ``clip.length``. Since ``length`` is the loop
+    length, that misses notes whenever the loop does not start at 0;
+    ``loop_only`` reads loop_start to loop_end instead. With looping off, Live
+    reports the clip's start and end markers as loop_start and loop_end.
+    """
+    if not params.get("loop_only", False):
+        return 0.0, clip.length, {}
+    loop_start, loop_end = clip.loop_start, clip.loop_end
+    return loop_start, loop_end - loop_start, {
+        "looping": clip.looping,
+        "loop_start": loop_start,
+        "loop_end": loop_end,
+    }
+
+
 def get_notes_from_clip(control_surface, params):
-    """Get all MIDI notes from a clip.
+    """Get MIDI notes from a clip, optionally only those in its loop.
 
     Note: Prefer get_notes_extended, which also returns probability,
     velocity_deviation, and release_velocity per note.
@@ -42,7 +60,8 @@ def get_notes_from_clip(control_surface, params):
         raise ValueError("No clip in track {0}, slot {1}".format(
             params["track_index"], params["clip_index"]))
 
-    raw_notes = clip.get_notes_extended(0, 128, 0.0, clip.length)
+    from_time, time_span, loop_info = _get_note_range(clip, params)
+    raw_notes = clip.get_notes_extended(0, 128, from_time, time_span)
     notes = []
     for note in raw_notes:
         notes.append({
@@ -53,7 +72,7 @@ def get_notes_from_clip(control_surface, params):
             "mute": note.mute,
         })
 
-    return {
+    result = {
         "track_index": int(params["track_index"]),
         "clip_index": int(params["clip_index"]),
         "clip_name": clip.name,
@@ -61,6 +80,8 @@ def get_notes_from_clip(control_surface, params):
         "note_count": len(notes),
         "notes": notes,
     }
+    result.update(loop_info)
+    return result
 
 
 def create_clip(control_surface, params):
@@ -749,7 +770,10 @@ def clear_all_clip_envelopes(control_surface, params):
 
 
 def get_notes_extended(control_surface, params):
-    """Get all MIDI notes with extended properties (probability, velocity deviation, release velocity)."""
+    """Get MIDI notes with probability, velocity deviation, and release velocity.
+
+    ``loop_only`` limits them to the clip's loop.
+    """
     song = control_surface.song()
     track, slot, clip = _get_track_and_clip(song, params)
 
@@ -757,10 +781,12 @@ def get_notes_extended(control_surface, params):
         raise ValueError("No clip in track {0}, slot {1}".format(
             params["track_index"], params["clip_index"]))
 
-    notes = clip.get_notes_extended(from_pitch=0, pitch_span=128, from_time=0.0, time_span=clip.length)
-    result = []
+    from_time, time_span, loop_info = _get_note_range(clip, params)
+    notes = clip.get_notes_extended(
+        from_pitch=0, pitch_span=128, from_time=from_time, time_span=time_span)
+    serialized = []
     for note in notes:
-        result.append({
+        serialized.append({
             "pitch": note.pitch,
             "start_time": note.start_time,
             "duration": note.duration,
@@ -771,11 +797,13 @@ def get_notes_extended(control_surface, params):
             "release_velocity": note.release_velocity,
         })
 
-    return {
+    result = {
         "track_index": int(params["track_index"]),
         "clip_index": int(params["clip_index"]),
-        "notes": result,
+        "notes": serialized,
     }
+    result.update(loop_info)
+    return result
 
 
 def add_notes_extended(control_surface, params):
