@@ -93,3 +93,22 @@ def test_loop_only_reads_the_notes_inside_the_loop(live, midi_track):
         looped = live(command, loop_only=True, **slot)["notes"]
         assert sorted(n["start_time"] for n in default) == [0.0, 3.5]
         assert sorted(n["start_time"] for n in looped) == [4.0, 7.5]
+
+
+def test_chain_path_reads_and_writes_a_nested_device(live, midi_track):
+    # Drum Rack kits ship with Live, and every
+    # pad in them is a chain with at least one device.
+    live("load_browser_item", track_index=midi_track, item_uri="drums/606 Core Kit.adg")
+    rack = dict(track_index=midi_track, device_index=0)
+    nested = live("get_rack_chains", **rack)["chains"][0]["devices"][0]
+
+    target = dict(rack, chain_path=nested["chain_path"])
+    device = live("get_device_parameters", **target)
+    assert device["device_name"] == nested["name"]
+    parameter = next(p for p in device["parameters"][1:] if not p["is_quantized"])
+    value = (parameter["min"] + parameter["max"]) / 2
+
+    live("set_device_parameter", parameter_index=parameter["index"], value=value, **target)
+
+    after = live("get_device_parameters", **target)["parameters"][parameter["index"]]
+    assert after["value"] == pytest.approx(value, rel=0.01)
