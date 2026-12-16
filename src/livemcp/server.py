@@ -8,7 +8,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from .docs import DOC_SOURCES, DocsIndex, sync_docs
 from .resources import register_resources
 from .mcp_handlers import mcp_handler
-from .tools import session, tracks, clips, devices, mixer, arrangement, grooves, docs
+from .tools import session, tracks, clips, devices, mixer, arrangement, grooves, docs, recording
 from .tools import max as max_tools
 
 mcp = MCPServer(
@@ -53,6 +53,7 @@ _all_tools = _collect_tools(
     mixer.TOOLS,
     arrangement.TOOLS,
     grooves.TOOLS,
+    recording.TOOLS,
     docs.TOOLS,
     max_tools.TOOLS,
 )

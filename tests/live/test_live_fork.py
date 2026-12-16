@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from livemcp import connection as connection_module
 from livemcp.tools import clips as clip_tools
+from livemcp.tools import recording as recording_tools
 
 
 pytestmark = pytest.mark.live_bridge
@@ -112,3 +113,30 @@ def test_chain_path_reads_and_writes_a_nested_device(live, midi_track):
 
     after = live("get_device_parameters", **target)["parameters"][parameter["index"]]
     assert after["value"] == pytest.approx(value, rel=0.01)
+
+
+def test_record_track_to_slot_captures_audible_audio(live, midi_track):
+    """Records Operator, with the MIDI track armed as loading a device leaves it."""
+    live("load_browser_item", track_index=midi_track, item_uri="instruments/Operator")
+    live("create_clip", track_index=midi_track, clip_index=0, length=4.0)
+    notes = [{"pitch": 60, "start_time": t, "duration": 0.9} for t in (0.0, 1.0, 2.0, 3.0)]
+    live("add_notes_extended", track_index=midi_track, clip_index=0, notes=notes)
+    live("set_track_arm", track_index=midi_track, arm=True)
+    live("create_audio_track", index=-1)
+    audio_track = midi_track + 1
+    try:
+        result = json.loads(
+            recording_tools.record_track_to_slot(midi_track, audio_track, 0, length=4.0)
+        )
+
+        assert result["file_ready"], result
+        assert "warnings" not in result
+        assert result["input_routing_channel"] == "Post Mixer"
+        data = Path(result["file_path"]).read_bytes()
+        # Digital silence would be almost entirely zero bytes.
+        assert data.count(0) < len(data) / 2
+        assert live("get_track_info", track_index=midi_track)["arm"] is True
+        assert live("get_track_info", track_index=audio_track)["arm"] is False
+        assert not live("get_session_info")["is_playing"]
+    finally:
+        live("delete_track", track_index=audio_track)
