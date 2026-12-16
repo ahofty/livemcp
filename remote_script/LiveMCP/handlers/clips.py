@@ -1,5 +1,7 @@
 """Clip handlers: MIDI notes, clip management, scenes."""
 
+import re
+
 
 def _get_track_and_clip(song, params):
     """Validate and return (track, clip_slot, clip) from params."""
@@ -1112,7 +1114,62 @@ def set_clip_properties(control_surface, params):
     return result
 
 
+def find_clips(control_surface, params):
+    """Find Session clips whose name matches a regular expression, in all tracks.
+
+    ``scene_number`` is 1-based, as Live shows it. ``clip_index`` is the same
+    position 0-based, as every other clip command expects it.
+    """
+    pattern = params.get("pattern")
+    if pattern is None:
+        raise ValueError("Missing required parameter: pattern")
+    flags = 0 if params.get("case_sensitive", False) else re.IGNORECASE
+    try:
+        regex = re.compile(str(pattern), flags)
+    except re.error as e:
+        raise ValueError("Invalid regular expression '{0}': {1}".format(pattern, e))
+    limit = int(params.get("limit", 200))
+    if limit < 1:
+        raise ValueError("limit must be at least 1")
+
+    song = control_surface.song()
+    scenes = list(song.scenes)
+    matches = []
+    match_count = 0
+    for track_index, track in enumerate(song.tracks):
+        for clip_index, slot in enumerate(track.clip_slots):
+            if not slot.has_clip:
+                continue
+            clip = slot.clip
+            if not regex.search(clip.name):
+                continue
+            match_count += 1
+            if len(matches) >= limit:
+                continue
+            matches.append({
+                "track_index": track_index,
+                "track_name": track.name,
+                "clip_index": clip_index,
+                "scene_number": clip_index + 1,
+                "scene_name": scenes[clip_index].name,
+                "clip_name": clip.name,
+                "type": "midi" if clip.is_midi_clip else "audio",
+                "length": clip.length,
+                "looping": clip.looping,
+                "loop_start": clip.loop_start,
+                "loop_end": clip.loop_end,
+            })
+
+    return {
+        "pattern": str(pattern),
+        "match_count": match_count,
+        "truncated": match_count > len(matches),
+        "clips": matches,
+    }
+
+
 READ_HANDLERS = {
+    "find_clips": find_clips,
     "get_notes_from_clip": get_notes_from_clip,
     "get_clip_envelope": get_clip_envelope,
     "get_notes_extended": get_notes_extended,

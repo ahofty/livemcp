@@ -104,6 +104,32 @@ def add_notes_to_clip(track_index: int, clip_index: int, notes: list) -> str:
     return json.dumps(result)
 
 
+def find_clips(pattern: str, case_sensitive: bool = False, limit: int = 200) -> str:
+    """Find Session clips by name across all tracks and scenes.
+
+    Returns, per clip: track_index and track_name, scene_number and scene_name,
+    clip_index, clip_name, type ('midi' or 'audio'), length, looping, loop_start,
+    and loop_end. scene_number is 1-based, as shown in Live; pass the zero-based
+    clip_index to the other clip tools. match_count is the total even when the
+    list is cut at limit (truncated is then true).
+
+    Args:
+        pattern: Python regular expression, searched anywhere in the clip name.
+                 Use ^ and $ to anchor it.
+        case_sensitive: Match case exactly (default False).
+        limit: Maximum number of clips to return (default 200).
+    """
+    result = get_connection().send_command(
+        "find_clips",
+        {
+            "pattern": pattern,
+            "case_sensitive": case_sensitive,
+            "limit": limit,
+        },
+    )
+    return json.dumps(result)
+
+
 def get_notes_from_clip(track_index: int, clip_index: int) -> str:
     """Read all MIDI notes from a clip.
 
@@ -932,6 +958,7 @@ def set_clip_properties(
 
 
 TOOLS = [
+    find_clips,
     create_clip,
     create_session_audio_clip,
     set_clip_name,

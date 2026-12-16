@@ -203,6 +203,7 @@ class SessionMetadataInfo(TypedDict, total=False):
     song_length: float
     is_modified: bool
     current_cpu_load: float
+    file_path: str
 
 
 class SongSmpteTimeInfo(TypedDict):
@@ -1179,8 +1180,8 @@ def show_message(message: str) -> str:
 def get_session_metadata() -> SessionMetadataInfo:
     """Get session metadata: modified state, current song time, song length, and CPU load.
 
-    Returns is_modified, current_song_time (beats), song_length (beats),
-    and current_cpu_load (if available).
+    Returns is_modified, file_path (empty for an unsaved set), current_song_time
+    (beats), song_length (beats), and current_cpu_load (if available).
     """
     result = get_connection().send_command("get_session_metadata", {})
     return cast(SessionMetadataInfo, result)
