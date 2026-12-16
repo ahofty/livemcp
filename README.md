@@ -334,7 +334,7 @@ These are meant for controller-style reads where a client wants stable Ableton s
 | `duplicate_clip_loop` / `crop_clip` | Loop duplication and cropping |
 | `quantize_clip` | Quantize clip contents |
 | `add_notes_to_clip` / `get_notes_from_clip` / `remove_notes_from_clip` / `clear_clip_notes` | Basic MIDI note editing |
-| `get_notes_extended` | Notes with probability, velocity deviation, release velocity |
+| `get_notes_extended` | Notes with probability, velocity deviation, release velocity (`loop_only` reads just the loop, also in `get_notes_from_clip`) |
 | `add_notes_extended` | Add notes with full MidiNoteSpecification params |
 | `modify_notes` | Modify existing notes in place |
 | `replace_all_notes` | Atomic note replacement (clear + add in one call) |

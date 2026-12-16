@@ -79,3 +79,17 @@ def test_find_clips_locates_a_clip_by_name(live, midi_track):
     clip = found["clips"][0]
     assert (clip["track_index"], clip["clip_index"], clip["scene_number"]) == (midi_track, 1, 2)
     assert (clip["type"], clip["length"]) == ("midi", 8.0)
+
+
+def test_loop_only_reads_the_notes_inside_the_loop(live, midi_track):
+    slot = dict(track_index=midi_track, clip_index=0)
+    live("create_clip", length=8.0, **slot)
+    notes = [{"pitch": 60, "start_time": t, "duration": 0.5} for t in (0.0, 3.5, 4.0, 7.5)]
+    live("add_notes_extended", notes=notes, **slot)
+    live("set_clip_loop", loop_start=4.0, loop_end=8.0, **slot)
+
+    for command in ("get_notes_from_clip", "get_notes_extended"):
+        default = live(command, **slot)["notes"]
+        looped = live(command, loop_only=True, **slot)["notes"]
+        assert sorted(n["start_time"] for n in default) == [0.0, 3.5]
+        assert sorted(n["start_time"] for n in looped) == [4.0, 7.5]

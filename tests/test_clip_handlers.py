@@ -117,5 +117,77 @@ class FindClipsTests(unittest.TestCase):
             )
 
 
+class NoteClip:
+    """A MIDI clip that returns notes starting in the requested range, as Live does."""
+
+    name = "notes"
+
+    def __init__(self, starts, loop_start, loop_end, looping=True):
+        self._starts = starts
+        self.loop_start = loop_start
+        self.loop_end = loop_end
+        self.looping = looping
+        self.length = loop_end - loop_start
+
+    def get_notes_extended(self, from_pitch, pitch_span, from_time, time_span):
+        return [
+            SimpleNamespace(
+                pitch=36, start_time=start, duration=0.25, velocity=100, mute=False,
+                probability=1.0, velocity_deviation=0.0, release_velocity=64,
+            )
+            for start in self._starts
+            if from_time <= start < from_time + time_span
+        ]
+
+
+class NotesInLoopTests(unittest.TestCase):
+    HANDLERS = (clip_handlers.get_notes_from_clip, clip_handlers.get_notes_extended)
+
+    def read(self, handler, clip, **params):
+        surface = make_surface([("MIDI", [clip])], ["1"])
+        result = handler(surface, dict(params, track_index=0, clip_index=0))
+        return result, [note["start_time"] for note in result["notes"]]
+
+    def test_default_still_reads_from_zero_and_keeps_its_fields(self):
+        clip = NoteClip([0.0, 3.0, 4.0, 7.5, 8.0], loop_start=4.0, loop_end=8.0)
+        for handler in self.HANDLERS:
+            with self.subTest(handler=handler.__name__):
+                result, starts = self.read(handler, clip)
+                self.assertEqual(starts, [0.0, 3.0])
+                self.assertNotIn("loop_start", result)
+
+    def test_loop_only_reads_the_loop(self):
+        clip = NoteClip([0.0, 3.0, 4.0, 7.5, 8.0], loop_start=4.0, loop_end=8.0)
+        for handler in self.HANDLERS:
+            with self.subTest(handler=handler.__name__):
+                result, starts = self.read(handler, clip, loop_only=True)
+                self.assertEqual(starts, [4.0, 7.5])
+                self.assertEqual((result["loop_start"], result["loop_end"]), (4.0, 8.0))
+                self.assertTrue(result["looping"])
+
+    def test_loop_only_accepts_a_negative_start(self):
+        clip = NoteClip([-1.0, 0.0, 3.5], loop_start=-1.0, loop_end=3.0, looping=False)
+        for handler in self.HANDLERS:
+            with self.subTest(handler=handler.__name__):
+                result, starts = self.read(handler, clip, loop_only=True)
+                self.assertEqual(starts, [-1.0, 0.0])
+                self.assertFalse(result["looping"])
+
+    def test_tools_send_the_option_only_when_set(self):
+        for name in ("get_notes_from_clip", "get_notes_extended"):
+            with self.subTest(tool=name), mock.patch(
+                "livemcp.tools.clips.get_connection"
+            ) as get_connection:
+                send = get_connection.return_value.send_command
+                send.return_value = {}
+                getattr(clip_tools, name)(0, 1)
+                getattr(clip_tools, name)(0, 1, loop_only=True)
+                base = {"track_index": 0, "clip_index": 1}
+                self.assertEqual(
+                    send.call_args_list,
+                    [mock.call(name, base), mock.call(name, dict(base, loop_only=True))],
+                )
+
+
 if __name__ == "__main__":
     unittest.main()

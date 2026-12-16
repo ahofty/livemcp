@@ -130,7 +130,7 @@ def find_clips(pattern: str, case_sensitive: bool = False, limit: int = 200) -> 
     return json.dumps(result)
 
 
-def get_notes_from_clip(track_index: int, clip_index: int) -> str:
+def get_notes_from_clip(track_index: int, clip_index: int, loop_only: bool = False) -> str:
     """Read all MIDI notes from a clip.
 
     Returns a list of notes with pitch, start_time, duration, velocity, and mute.
@@ -141,14 +141,16 @@ def get_notes_from_clip(track_index: int, clip_index: int) -> str:
     Args:
         track_index: Zero-based index of the track.
         clip_index: Zero-based index of the clip slot.
+        loop_only: Read from loop_start to loop_end (or between the start and end
+                   markers when looping is off) instead of from 0 to the clip
+                   length, which misses notes when the loop does not start at 0.
+                   Adds looping, loop_start, and loop_end to the result; note
+                   times stay relative to the clip, not to the loop.
     """
-    result = get_connection().send_command(
-        "get_notes_from_clip",
-        {
-            "track_index": track_index,
-            "clip_index": clip_index,
-        },
-    )
+    params = {"track_index": track_index, "clip_index": clip_index}
+    if loop_only:
+        params["loop_only"] = True
+    result = get_connection().send_command("get_notes_from_clip", params)
     return json.dumps(result)
 
 
@@ -614,7 +616,7 @@ def clear_all_clip_envelopes(track_index: int, clip_index: int) -> str:
     return json.dumps(result)
 
 
-def get_notes_extended(track_index: int, clip_index: int) -> str:
+def get_notes_extended(track_index: int, clip_index: int, loop_only: bool = False) -> str:
     """Read all MIDI notes from a clip with extended properties.
 
     Returns notes with pitch, start_time, duration, velocity, mute,
@@ -623,14 +625,16 @@ def get_notes_extended(track_index: int, clip_index: int) -> str:
     Args:
         track_index: Zero-based index of the track.
         clip_index: Zero-based index of the clip slot.
+        loop_only: Read from loop_start to loop_end (or between the start and end
+                   markers when looping is off) instead of from 0 to the clip
+                   length, which misses notes when the loop does not start at 0.
+                   Adds looping, loop_start, and loop_end to the result; note
+                   times stay relative to the clip, not to the loop.
     """
-    result = get_connection().send_command(
-        "get_notes_extended",
-        {
-            "track_index": track_index,
-            "clip_index": clip_index,
-        },
-    )
+    params = {"track_index": track_index, "clip_index": clip_index}
+    if loop_only:
+        params["loop_only"] = True
+    result = get_connection().send_command("get_notes_extended", params)
     return json.dumps(result)
 
 
