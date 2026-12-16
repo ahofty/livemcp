@@ -5,6 +5,14 @@ import json
 from ..connection import get_connection
 
 
+def _device_params(track_index: int, device_index: int, chain_path: list[int] | None) -> dict:
+    """Address a track device, or one nested in its rack chains."""
+    params: dict = {"track_index": track_index, "device_index": device_index}
+    if chain_path:
+        params["chain_path"] = chain_path
+    return params
+
+
 def get_browser_tree(category_type: str = "all") -> str:
     """Get a hierarchical tree of categories from Ableton's browser.
 
@@ -71,7 +79,9 @@ def load_drum_kit(track_index: int, rack_uri: str, kit_path: str) -> str:
     return json.dumps(result)
 
 
-def get_device_parameters(track_index: int, device_index: int) -> str:
+def get_device_parameters(
+    track_index: int, device_index: int, chain_path: list[int] | None = None
+) -> str:
     """Get all parameters of a device on a track.
 
     Returns the device name and a list of parameters with name, value, min, and max.
@@ -79,19 +89,24 @@ def get_device_parameters(track_index: int, device_index: int) -> str:
     Args:
         track_index: Zero-based index of the track.
         device_index: Zero-based index of the device in the track's device chain.
+        chain_path: Reaches a device inside the rack at device_index. Alternates
+                    chain and device indices: [2, 0] is the first device of the
+                    third chain, [2, 0, 1, 3] goes one rack deeper.
+                    get_rack_chains returns it for every nested device.
     """
     result = get_connection().send_command(
         "get_device_parameters",
-        {
-            "track_index": track_index,
-            "device_index": device_index,
-        },
+        _device_params(track_index, device_index, chain_path),
     )
     return json.dumps(result)
 
 
 def set_device_parameter(
-    track_index: int, device_index: int, parameter_index: int, value: float
+    track_index: int,
+    device_index: int,
+    parameter_index: int,
+    value: float,
+    chain_path: list[int] | None = None,
 ) -> str:
     """Set a specific parameter value on a device.
 
@@ -102,12 +117,15 @@ def set_device_parameter(
         device_index: Zero-based index of the device in the track's device chain.
         parameter_index: Zero-based index of the parameter.
         value: New value for the parameter (must be within the parameter's min/max range).
+        chain_path: Reaches a device inside the rack at device_index. Alternates
+                    chain and device indices: [2, 0] is the first device of the
+                    third chain, [2, 0, 1, 3] goes one rack deeper.
+                    get_rack_chains returns it for every nested device.
     """
     result = get_connection().send_command(
         "set_device_parameter",
         {
-            "track_index": track_index,
-            "device_index": device_index,
+            **_device_params(track_index, device_index, chain_path),
             "parameter_index": parameter_index,
             "value": value,
         },
@@ -171,7 +189,9 @@ def get_return_device_parameters(return_index: int, device_index: int) -> str:
     return json.dumps(result)
 
 
-def get_device_display_values(track_index: int, device_index: int) -> str:
+def get_device_display_values(
+    track_index: int, device_index: int, chain_path: list[int] | None = None
+) -> str:
     """Get all parameters of a device with both raw value and human-readable display value.
 
     Similar to get_device_parameters but also includes is_enabled and the formatted
@@ -180,33 +200,39 @@ def get_device_display_values(track_index: int, device_index: int) -> str:
     Args:
         track_index: Zero-based index of the track.
         device_index: Zero-based index of the device in the track's device chain.
+        chain_path: Reaches a device inside the rack at device_index. Alternates
+                    chain and device indices: [2, 0] is the first device of the
+                    third chain, [2, 0, 1, 3] goes one rack deeper.
+                    get_rack_chains returns it for every nested device.
     """
     result = get_connection().send_command(
         "get_device_display_values",
-        {
-            "track_index": track_index,
-            "device_index": device_index,
-        },
+        _device_params(track_index, device_index, chain_path),
     )
     return json.dumps(result)
 
 
-def get_rack_chains(track_index: int, device_index: int) -> str:
+def get_rack_chains(
+    track_index: int, device_index: int, chain_path: list[int] | None = None
+) -> str:
     """Get all chains in an instrument or effect rack device.
 
     The device must support chains (i.e. be a rack). Returns chain name, mute, solo,
-    chain activator, pan, volume, and sends.
+    chain activator, pan, volume, sends, and the devices inside it. Each device comes
+    with the chain_path that get_device_parameters, get_device_display_values,
+    set_device_parameter, and get_rack_chains accept.
 
     Args:
         track_index: Zero-based index of the track.
         device_index: Zero-based index of the rack device.
+        chain_path: Reaches a device inside the rack at device_index. Alternates
+                    chain and device indices: [2, 0] is the first device of the
+                    third chain, [2, 0, 1, 3] goes one rack deeper.
+                    get_rack_chains returns it for every nested device.
     """
     result = get_connection().send_command(
         "get_rack_chains",
-        {
-            "track_index": track_index,
-            "device_index": device_index,
-        },
+        _device_params(track_index, device_index, chain_path),
     )
     return json.dumps(result)
 

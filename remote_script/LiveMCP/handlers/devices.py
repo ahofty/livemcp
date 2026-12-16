@@ -8,7 +8,15 @@ from ..browser import resolve_browser_item
 
 
 def _get_device(song, params):
-    """Validate and return a device from track/device indices."""
+    """Validate and return a top-level device from track/device indices."""
+    # These commands act on the track's own device list. Ignoring chain_path
+    # would make them change (or delete) the rack instead of the nested device.
+    if params.get("chain_path"):
+        raise ValueError("chain_path is not supported by this command")
+    return _get_top_level_device(song, params)
+
+
+def _get_top_level_device(song, params):
     track_index = params.get("track_index")
     device_index = params.get("device_index")
     if track_index is None:
@@ -29,6 +37,62 @@ def _get_device(song, params):
             device_index, len(track.devices) - 1))
 
     return track, track.devices[device_index]
+
+
+def _resolve_device(song, params):
+    """Return (device, chain_path), following chain_path into nested racks.
+
+    ``chain_path`` alternates chain and device indices, starting inside the
+    rack at track_index/device_index: [2, 0] is the first device of its third
+    chain, and [2, 0, 1, 3] goes one rack deeper.
+    """
+    path = params.get("chain_path") or []
+    if not isinstance(path, (list, tuple)):
+        raise ValueError("chain_path must be a list of indices")
+    path = [int(index) for index in path]
+    if len(path) % 2:
+        raise ValueError(
+            "chain_path must alternate chain and device indices, so its length must be even")
+
+    _, device = _get_top_level_device(song, params)
+    for depth in range(0, len(path), 2):
+        chain_index, device_index = path[depth], path[depth + 1]
+        if not device.can_have_chains:
+            raise ValueError("Device '{0}' at chain_path {1} does not support chains".format(
+                device.name, path[:depth]))
+        chains = list(device.chains)
+        if chain_index < 0 or chain_index >= len(chains):
+            raise ValueError("Chain index {0} out of range (0-{1}) at chain_path {2}".format(
+                chain_index, len(chains) - 1, path[:depth]))
+        devices = list(chains[chain_index].devices)
+        if device_index < 0 or device_index >= len(devices):
+            raise ValueError("Device index {0} out of range (0-{1}) at chain_path {2}".format(
+                device_index, len(devices) - 1, path[:depth + 1]))
+        device = devices[device_index]
+    return device, path
+
+
+def _add_chain_path(result, path):
+    """Echo chain_path, only for nested devices so other results are unchanged."""
+    if path:
+        result["chain_path"] = path
+    return result
+
+
+def _serialize_chain_devices(chain, chain_index, rack_path):
+    """List a chain's devices, each with the chain_path that addresses it."""
+    return [
+        {
+            "index": i,
+            "name": device.name,
+            "class_name": device.class_name,
+            "type": int(device.type),
+            "is_active": device.is_active,
+            "can_have_chains": device.can_have_chains,
+            "chain_path": rack_path + [chain_index, i],
+        }
+        for i, device in enumerate(chain.devices)
+    ]
 
 
 def _serialize_parameter_value(param):
@@ -107,7 +171,7 @@ def get_browser_items_at_path(control_surface, params):
 def get_device_parameters(control_surface, params):
     """List all parameters of a device."""
     song = control_surface.song()
-    track, device = _get_device(song, params)
+    device, path = _resolve_device(song, params)
 
     parameters = []
     for i, param in enumerate(device.parameters):
@@ -121,12 +185,12 @@ def get_device_parameters(control_surface, params):
             "display_value": str(param),
         })
 
-    return {
+    return _add_chain_path({
         "track_index": int(params["track_index"]),
         "device_index": int(params["device_index"]),
         "device_name": device.name,
         "parameters": parameters,
-    }
+    }, path)
 
 
 def load_browser_item(control_surface, params):
@@ -187,7 +251,7 @@ def load_drum_kit(control_surface, params):
 def set_device_parameter(control_surface, params):
     """Set a device parameter by index or name."""
     song = control_surface.song()
-    track, device = _get_device(song, params)
+    device, path = _resolve_device(song, params)
 
     value = params.get("value")
     if value is None:
@@ -228,12 +292,12 @@ def set_device_parameter(control_surface, params):
             value, param.min, param.max))
 
     param.value = value
-    return {
+    return _add_chain_path({
         "track_index": int(params["track_index"]),
         "device_index": int(params["device_index"]),
         "parameter": param.name,
         "value": value,
-    }
+    }, path)
 
 
 def get_master_track_devices(control_surface, params):
@@ -341,7 +405,7 @@ def get_return_device_parameters(control_surface, params):
 def get_device_display_values(control_surface, params):
     """Get all parameters of a device with both raw and display values."""
     song = control_surface.song()
-    track, device = _get_device(song, params)
+    device, path = _resolve_device(song, params)
     parameters = []
     for param in device.parameters:
         param_info = {
@@ -356,21 +420,26 @@ def get_device_display_values(control_surface, params):
         except Exception:
             param_info["display_value"] = str(param.value)
         parameters.append(param_info)
-    return {"device_name": device.name, "parameters": parameters}
+    return _add_chain_path({"device_name": device.name, "parameters": parameters}, path)
 
 
 def get_rack_chains(control_surface, params):
-    """List chains inside an instrument or effect rack."""
+    """List the chains of a rack, with the devices inside each one."""
     song = control_surface.song()
-    track, device = _get_device(song, params)
+    device, path = _resolve_device(song, params)
     if not device.can_have_chains:
         raise ValueError("Device '{0}' does not support chains".format(device.name))
-    return {
+    chains = []
+    for i, chain in enumerate(device.chains):
+        info = _serialize_chain(chain, i)
+        info["devices"] = _serialize_chain_devices(chain, i, path)
+        chains.append(info)
+    return _add_chain_path({
         "track_index": int(params["track_index"]),
         "device_index": int(params["device_index"]),
         "device_name": device.name,
-        "chains": [_serialize_chain(chain, i) for i, chain in enumerate(device.chains)],
-    }
+        "chains": chains,
+    }, path)
 
 
 def set_chain_mixer_value(control_surface, params):

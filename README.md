@@ -378,10 +378,11 @@ These are meant for controller-style reads where a client wants stable Ableton s
 | `load_device_on_master` / `load_device_on_return` | Load to master/return tracks |
 | `get_device_parameters` / `set_device_parameter` | Raw parameter values (0.0–1.0) |
 | `get_device_display_values` | Human-readable values ("2500 Hz", "-12 dB", "On") |
+| `chain_path` option | Reaches devices nested in rack chains, in the three tools above and `get_rack_chains` |
 | `get_master_device_parameters` / `set_master_device_parameter` | Master track devices |
 | `get_return_device_parameters` / `set_return_device_parameter` | Return track devices |
 | `get_master_track_devices` / `get_return_track_devices` | List devices |
-| `get_rack_chains` / `set_chain_mixer_value` | Rack chain contents, activator, pan, volume, sends |
+| `get_rack_chains` / `set_chain_mixer_value` | Rack chains and their devices, activator, pan, volume, sends |
 | `get_drum_chains` / `set_drum_chain_property` | Drum-chain note routing and choke settings |
 | `get_drum_pads` / `set_drum_pad_mute` / `set_drum_pad_solo` | Drum rack pads |
 | `delete_device` / `delete_master_device` / `delete_return_device` | Remove devices |
